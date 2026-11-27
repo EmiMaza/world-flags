@@ -35,6 +35,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--ocean);z-index:9;pointer-events:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
@@ -350,10 +351,10 @@ es:{title:'Aprende el mundo',tracks:{f:'Banderas',c:'Capitales',m:'Mapa'},lede:{
  saved:'Guardado. Seguirás donde te quedaste.',updated:'Se actualizó a la versión más nueva.',loadErr:'No se cargaron los datos del mapa. Recarga la página para intentar de nuevo.',
  soundOff:'Apagar sonido',soundOn:'Encender sonido',closeSave:'Cerrar y guardar'}};
 const T=()=>W[LANG];
-const nm=c2=>LANG==='es'?C[c2].ne:C[c2].n;
-const cp=c2=>LANG==='es'?(C[c2].cape||C[c2].cap):C[c2].cap;
-const bl=b=>LANG==='es'?b.le:b.label;
-const contName=k=>{const c=D.conts.find(c=>c.k===k);return LANG==='es'?c.ne:c.n};
+const nm=c2=>LANG==='es'&&C[c2].ne||C[c2].n;
+const cp=c2=>LANG==='es'&&C[c2].cape||C[c2].cap;
+const bl=b=>LANG==='es'&&b.le||b.label;
+const contName=k=>{const c=D.conts.find(c=>c.k===k);return LANG==='es'&&c.ne||c.n};
 function setLang(l){LANG=l;S.lang=l;document.documentElement.lang=l;$('#quit').setAttribute('aria-label',T().closeSave)}
 
 /* ---------- state and sync ---------- */
@@ -397,7 +398,7 @@ const markDay=()=>{const d=today();if(!S.days.includes(d)){S.days.push(d);S.days
 const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,' and ').replace(/['’`.]/g,'').replace(/\bst\b/g,'saint').replace(/[^a-z0-9]+/g,' ').replace(/^(the|el|la|los|las) /,'').replace(/ city$/,'').trim();
 function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]}
 const ACC={};
-const accepts=(t,c)=>{const k=t+c.c2;if(ACC[k])return ACC[k];const l=t==='c'?c.capAlts.concat([c.cap],c.capeAlts||[],c.cape?[c.cape]:[]):[c.n,c.ne].concat(c.alts,c.nealts||[]);return ACC[k]=[...new Set(l.map(norm))]};
+const accepts=(t,c)=>{const k=t+c.c2;if(ACC[k])return ACC[k];const l=(t==='c'?(c.capAlts||[]).concat([c.cap],c.capeAlts||[],c.cape?[c.cape]:[]):[c.n,c.ne].concat(c.alts||[],c.nealts||[])).filter(Boolean);return ACC[k]=[...new Set(l.map(norm))]};
 function check(t,c2,input){const x=norm(input);if(!x)return{ok:false};const mine=accepts(t,C[c2]);
   if(mine.includes(x))return{ok:true,exact:true};
   if(t==='c'&&c2==='GQ'&&x==='malabo')return{ok:true,exact:false,note:T().malabo};
@@ -708,7 +709,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#dlg').classL
 window.addEventListener('hashchange',()=>{if(!sess)route()});
 
 /* ---------- boot ---------- */
-(async()=>{try{const [d,f,w]=await Promise.all(['countries.json','flags.json','world.json'].map(u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()})));
+(async()=>{try{const [d,f,w]=await Promise.all(['countries.json?v=3','flags.json','world.json'].map(u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()})));
   D=d;FL=f;for(const k in FL){const m=/viewBox="([-\d.eE]+)[ ,]+([-\d.eE]+)[ ,]+([\d.eE]+)[ ,]+([\d.eE]+)"/.exec(FL[k]);if(m)RATIO[k]=+(+m[3]/+m[4]).toFixed(4);
     let svg=FL[k];if(!/xmlns=/.test(svg))svg=svg.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');URLS[k]=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))}
   if(HASLIN){SOFT=cssv('--soft')||SOFT;SPRING=cssv('--spring')||SPRING}
@@ -716,8 +717,8 @@ window.addEventListener('hashchange',()=>{if(!sess)route()});
   FEAT=window.L.feature(w,w.objects.countries).features.filter(x=>x.id!=='010');
   FEAT.forEach(x=>{x.c2=num[x.id]||(x.properties.name==='Kosovo'?'XK':null);if(x.c2)FBY[x.c2]=x});
   S=load();track=S.track||'f';setLang(S.lang||((navigator.language||'').toLowerCase().startsWith('es')?'es':'en'));route();initSync();
-  if(OFFLINE&&'serviceWorker' in navigator&&location.protocol==='https:'){let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});
-    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast(T().updated);had=true})}}
+  if(OFFLINE&&'serviceWorker' in navigator&&location.protocol==='https:'){let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{});
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){if(!sess)location.reload();else toast(T().updated)}had=true})}}
  catch(e){console.error(e);$('#app').innerHTML='<div class="loading">'+T().loadErr+'</div>'}})();
 
 }
