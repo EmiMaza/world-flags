@@ -1,5 +1,5 @@
 // Offline support: keeps every file of the app on the device.
-const V = 'wfa-1';
+const V = 'wfa-2';
 const FILES = ['./', 'index.html', 'lib.js', 'countries.json', 'flags.json', 'world.json', 'manifest.webmanifest',
   'fonts/archivo-latin.woff2', 'fonts/archivo-latin-ext.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {

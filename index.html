@@ -47,7 +47,11 @@ img{display:block}
 .band{background:var(--ocean);color:#fff;padding-top:max(18px,env(safe-area-inset-top))}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:10px}
 h1{font-size:clamp(30px,7.4vw,50px);line-height:1.05;margin:0;text-wrap:balance}
-.streak{font-size:14px;opacity:.85;white-space:nowrap;padding-bottom:6px}
+.streak{font-size:14px;opacity:.85;white-space:nowrap}
+.tr{display:flex;flex-direction:column;align-items:flex-end;gap:8px;padding-bottom:4px}
+.lang{display:flex;background:rgba(255,255,255,.1);border-radius:99px;padding:3px}
+.lang button{border:0;background:transparent;color:#fff;border-radius:99px;min-width:44px;min-height:32px;font-size:13px;font-weight:700;opacity:.7;transition:background-color .3s,color .3s,opacity .3s}
+.lang button[aria-pressed=true]{background:#fff;color:#173f78;opacity:1}
 .tabs{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:18px 0 4px;background:rgba(255,255,255,.08);padding:5px;border-radius:12px}
 .ind{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 22px) / 3);background:#fff;border-radius:9px;transform:translateX(calc(var(--i) * (100% + 6px)));transition:transform .55s var(--soft);box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .tab{position:relative;z-index:1;border:0;background:transparent;color:#fff;border-radius:9px;padding:9px 6px;min-height:44px;display:flex;gap:8px;align-items:center;justify-content:center;font-weight:600;opacity:.78;transition:color .3s,opacity .3s,transform .4s var(--soft)}
@@ -264,7 +268,7 @@ h2{font-size:23px;line-height:1.1;margin:32px 0 12px;font-variation-settings:"wd
 </style>
 </head>
 <body>
-<main id="app"><div class="loading">Loading the world…</div></main>
+<main id="app"><div class="loading">Loading…</div></main>
 <section id="sess" aria-live="polite">
   <div class="sbar"><button class="x" id="quit" aria-label="Close and save">×</button><div class="prog"><i id="pbar"></i></div><span class="phase" id="phase"></span><button class="x snd" id="snd" aria-label="Turn sound off"></button></div>
   <div class="stage" id="stage"></div>
@@ -278,9 +282,6 @@ h2{font-size:23px;line-height:1.1;margin:32px 0 12px;font-variation-settings:"wd
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const TRACKS={f:'Flags',c:'Capitals',m:'Map'};
-const LEDE={f:'Recognize every flag.',c:'Name every capital.',m:'Find every country on the map.'};
-const UNIT={f:'flags',c:'capitals',m:'countries'};
 const INT=[0,1,3,7,14,30,60,120];
 const MASTER=4;
 const today=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
@@ -289,8 +290,71 @@ const BIG={RU:[50,58],US:[-97,39],CA:[-95,58],CN:[104,35],GL:[-41,72],BR:[-53,-1
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HASLIN=CSS.supports('transition-timing-function','linear(0, 1)');
 const OFFLINE=/github\.io$/.test(location.hostname)||location.hostname==='localhost';const PWA='https://emimaza.github.io/world-flags/';
-let D,FL,FEAT=[],FBY={},C={},S,track='f',sess=null,dbRef=null,synced=false,lastSync=0,fresh=null;
+let D,FL,FEAT=[],FBY={},C={},S,track='f',sess=null,dbRef=null,synced=false,fresh=null,LANG='en';
 const RATIO={},URLS={};
+
+/* ---------- words ---------- */
+const W={
+en:{title:'Learn the world',tracks:{f:'Flags',c:'Capitals',m:'Map'},lede:{f:'Recognize every flag.',c:'Name every capital.',m:'Find every country on the map.'},unit:{f:'flags',c:'capitals',m:'countries'},
+ streak:n=>n+'-day streak',mastered:'Mastered',learned:'Learned',notStarted:'Not started',
+ legnote:'Learned means you finished it in a batch. Mastered means you got it right in 3 reviews in a row.',
+ cont:(l,p)=>'Continue '+l,pctDone:(p,c)=>p+'% done, '+c,learnB:l=>'Learn '+l,newN:(c,n,u)=>c+', '+n+' new '+u,allDone:'Every batch learned',keepUp:'Keep up your reviews',
+ review:n=>'Review '+n+' due',dueTotal:n=>n+' due in total',keeps:'Keeps what you learned',nothing:'Nothing to review',dueIn:(n,d)=>n+' due '+d,finishFirst:'Finish a batch to start reviews',
+ days:n=>n<=0?'today':n===1?'tomorrow':'in '+n+' days',continents:'Continents',rowStat:(l,m,n)=>l+' learned, '+m+' mastered, of '+n,practice:'Practice',
+ testAll:'Test everything',testAllSub:u=>'Random '+u+' from every continent and territory',best:b=>'. Best: '+b,look:'Lookalike flags',lookSub:'Tell apart flags that are easy to mix up',
+ synced:'Synced to your account',syncing:'Syncing…',local:'Saved on this device',sound:on=>'Sound '+(on?'on':'off'),move:'Move progress',reset:'Reset progress',
+ offline:'Want it without internet? Open <a href="'+PWA+'" style="color:inherit">the offline app</a> on your phone and add it to your Home Screen.',
+ allConts:'‹ All continents',contSum:(n,w,l,m)=>n+' '+w+'. '+l+' learned, '+m+' mastered.',places:'places',countries:'countries',batches:'Batches',
+ pills:{go:'Continue',done:'Learned',start:'Start',locked:'Locked'},allOf:w=>'All '+w,squares:'The three squares show your flag, capital and map progress.',noCap:'No official capital',
+ test:'Test',testOf:c=>'Test '+c,noHints:(n,u)=>n+' '+u+', no hints',capital:'Capital',region:'Region',status:{n:'Not started',l:'Learned',m:'Mastered'},close:'Close',
+ resetQ:'Reset all progress?',resetBody:'This clears every track, batch and review on all your devices. It can’t be undone.',keep:'Keep progress',resetGo:'Reset',
+ testBody:(t,n,all)=>t+', no hints. '+n+' to choose from'+(all?', territories included':'')+'. Tests don’t change your progress.',q20:'20 questions',allN:n=>'All '+n,cancel:'Cancel',
+ moveBody:'Copy this code on one device, then paste it on the other. Progress is combined, so nothing gets lost.',copy:'Copy code',copied:'Copied',copyHand:'Select the code and copy it',
+ pastePh:'Paste a code from your other device',load:'Load pasted code',loaded:n=>'Loaded. '+n+' items updated.',badCode:'That code didn’t work. Copy it again from the other device and paste the whole thing.',
+ okw:['Correct','Nice','Got it','Spot on','Exactly','Yes'],row:n=>n+' in a row',notQuite:'Not quite',itsX:x=>'It’s <b>'+x+'</b>.',back:' It comes back in a moment.',
+ wasX:x=>'That was <b>'+x+'</b>. Compare them above.',cont2:'Continue',tap:x=>'Tap '+x,idk:'I don’t know',tapped:x=>'That’s '+x,yellow:x=>x+' is the one in yellow.',hereIt:'Here it is',
+ typeC:'Type the country.',typeCap:'Type the capital.',phC:'Country',phCap:'Capital',check:'Check',mine:'I was right',counted:x=>'Counted. The spelling is '+x+'.',
+ capOf:x=>'That’s the capital of '+x+'. ',isX:x=>'That’s '+x+'. ',answer:x=>'The answer is <b>'+x+'</b>.',answerT:x=>'The answer is '+x,keepGo:'Keep going.',
+ malabo:'Counted. Malabo was the capital until January 2026; it’s now Ciudad de la Paz.',of:(i,n)=>i+' of '+n,swipe:'Swipe or tap Next',prev:'Back',next:'Next',startP:'Start practice',
+ whichFlag:'Which flag is it?',whichC:'Which country is this?',capOfQ:'This is the capital of…',whatCap:'What’s the capital?',whichHl:'Which country is highlighted?',whichOne:'Which one is it?',
+ ph:{learn:'Learn',mc:'Pick the answer',type:'Type it',find:'Find it',review:'Review',test:'Test',look:'Lookalikes',done:'Done'},
+ batchDone:'Batch learned',batchBody:(n,u,l)=>n+' '+u+' from '+l+' now count as learned. They’ll come back for review tomorrow.',nextB:l=>'Next: '+l,seeProg:'See progress',backBtn:'Back',
+ revBody:'Right on the first try. Misses come back tomorrow.',testBody2:'Correct. Tests don’t change your progress.',correct:'Correct.',toWork:'To work on',
+ saved:'Saved. You’ll pick up where you left off.',updated:'Updated to the newest version.',loadErr:'The map data didn’t load. Reload the page to try again.',
+ soundOff:'Turn sound off',soundOn:'Turn sound on',closeSave:'Close and save'},
+es:{title:'Aprende el mundo',tracks:{f:'Banderas',c:'Capitales',m:'Mapa'},lede:{f:'Reconoce todas las banderas.',c:'Nombra todas las capitales.',m:'Encuentra cada país en el mapa.'},unit:{f:'banderas',c:'capitales',m:'países'},
+ streak:n=>n===1?'1 día seguido':n+' días seguidos',mastered:'Dominados',learned:'Aprendidos',notStarted:'Sin empezar',
+ legnote:'Aprendido: lo terminaste en un grupo. Dominado: lo acertaste en 3 repasos seguidos.',
+ cont:l=>'Continuar '+l,pctDone:(p,c)=>p+'% hecho, '+c,learnB:l=>'Aprender '+l,newN:(c,n,u)=>c+', '+n+' '+u+(u==='países'?' nuevos':' nuevas'),allDone:'Ya aprendiste todos los grupos',keepUp:'Sigue con tus repasos',
+ review:n=>'Repasar '+n+' pendientes',dueTotal:n=>n+' pendientes en total',keeps:'Para no olvidar lo aprendido',nothing:'Nada que repasar',dueIn:(n,d)=>n+' para '+d,finishFirst:'Termina un grupo para empezar a repasar',
+ days:n=>n<=0?'hoy':n===1?'mañana':'dentro de '+n+' días',continents:'Continentes',rowStat:(l,m,n)=>l+' aprendidos, '+m+' dominados, de '+n,practice:'Práctica',
+ testAll:'Examen de todo',testAllSub:u=>u.charAt(0).toUpperCase()+u.slice(1)+' al azar de todos los continentes y territorios',best:b=>'. Mejor: '+b,look:'Banderas parecidas',lookSub:'Distingue banderas que se confunden fácilmente',
+ synced:'Sincronizado con tu cuenta',syncing:'Sincronizando…',local:'Guardado en este dispositivo',sound:on=>'Sonido '+(on?'activado':'desactivado'),move:'Pasar progreso',reset:'Borrar progreso',
+ offline:'¿Lo quieres sin internet? Abre <a href="'+PWA+'" style="color:inherit">la app sin conexión</a> en tu teléfono y agrégala a tu pantalla de inicio.',
+ allConts:'‹ Todos los continentes',contSum:(n,w,l,m)=>n+' '+w+'. '+l+' aprendidos, '+m+' dominados.',places:'lugares',countries:'países',batches:'Grupos',
+ pills:{go:'Continuar',done:'Aprendido',start:'Empezar',locked:'Bloqueado'},allOf:w=>'Todos los '+w,squares:'Los tres cuadros muestran tu progreso en bandera, capital y mapa.',noCap:'Sin capital oficial',
+ test:'Examen',testOf:c=>'Examen de '+c,noHints:(n,u)=>n+' '+u+', sin pistas',capital:'Capital',region:'Región',status:{n:'Sin empezar',l:'Aprendido',m:'Dominado'},close:'Cerrar',
+ resetQ:'¿Borrar todo tu progreso?',resetBody:'Esto borra todas las secciones, grupos y repasos en todos tus dispositivos. No se puede deshacer.',keep:'Conservar progreso',resetGo:'Borrar',
+ testBody:(t,n,all)=>t+', sin pistas. '+n+' para elegir'+(all?', territorios incluidos':'')+'. Los exámenes no cambian tu progreso.',q20:'20 preguntas',allN:n=>'Todas ('+n+')',cancel:'Cancelar',
+ moveBody:'Copia este código en un dispositivo y pégalo en el otro. El progreso se combina, así que no se pierde nada.',copy:'Copiar código',copied:'Copiado',copyHand:'Selecciona el código y cópialo',
+ pastePh:'Pega aquí un código de tu otro dispositivo',load:'Cargar código',loaded:n=>'Listo. Se actualizaron '+n+' elementos.',badCode:'Ese código no funcionó. Cópialo otra vez desde el otro dispositivo y pégalo completo.',
+ okw:['¡Correcto!','¡Bien!','¡Eso!','¡Exacto!','¡Perfecto!','¡Sí!'],row:n=>n+' respuestas seguidas',notQuite:'Casi',itsX:x=>'Es <b>'+x+'</b>.',back:' Volverá en un momento.',
+ wasX:x=>'Era <b>'+x+'</b>. Compáralas arriba.',cont2:'Continuar',tap:x=>'Toca '+x,idk:'No sé',tapped:x=>'Tocaste '+x,yellow:x=>x+' es el que está en amarillo.',hereIt:'Aquí está',
+ typeC:'Escribe el país.',typeCap:'Escribe la capital.',phC:'País',phCap:'Capital',check:'Revisar',mine:'Tenía razón',counted:x=>'Cuenta. Se escribe '+x+'.',
+ capOf:x=>'Esa es la capital de '+x+'. ',isX:x=>'Ese es '+x+'. ',answer:x=>'La respuesta es <b>'+x+'</b>.',answerT:x=>'La respuesta es '+x,keepGo:'Sigue.',
+ malabo:'Cuenta. Malabo fue la capital hasta enero de 2026; ahora es Ciudad de la Paz.',of:(i,n)=>i+' de '+n,swipe:'Desliza o toca Siguiente',prev:'Atrás',next:'Siguiente',startP:'Empezar práctica',
+ whichFlag:'¿Cuál es su bandera?',whichC:'¿Qué país es?',capOfQ:'Es la capital de…',whatCap:'¿Cuál es la capital?',whichHl:'¿Qué país está resaltado?',whichOne:'¿Cuál es?',
+ ph:{learn:'Aprende',mc:'Elige',type:'Escríbelo',find:'Encuéntralo',review:'Repaso',test:'Examen',look:'Parecidas',done:'Listo'},
+ batchDone:'Grupo aprendido',batchBody:(n,u,l)=>'Ya aprendiste '+n+' '+u+' de '+l+'. Mañana vuelven para repasar.',nextB:l=>'Siguiente: '+l,seeProg:'Ver progreso',backBtn:'Volver',
+ revBody:'Correctas al primer intento. Las que fallaste vuelven mañana.',testBody2:'Correctas. Los exámenes no cambian tu progreso.',correct:'Correctas.',toWork:'Para practicar',
+ saved:'Guardado. Seguirás donde te quedaste.',updated:'Se actualizó a la versión más nueva.',loadErr:'No se cargaron los datos del mapa. Recarga la página para intentar de nuevo.',
+ soundOff:'Apagar sonido',soundOn:'Encender sonido',closeSave:'Cerrar y guardar'}};
+const T=()=>W[LANG];
+const nm=c2=>LANG==='es'?C[c2].ne:C[c2].n;
+const cp=c2=>LANG==='es'?(C[c2].cape||C[c2].cap):C[c2].cap;
+const bl=b=>LANG==='es'?b.le:b.label;
+const contName=k=>{const c=D.conts.find(c=>c.k===k);return LANG==='es'?c.ne:c.n};
+function setLang(l){LANG=l;S.lang=l;document.documentElement.lang=l;$('#quit').setAttribute('aria-label',T().closeSave)}
 
 /* ---------- state and sync ---------- */
 const blank=()=>({v:1,t:0,it:{},bd:{},track:'f',days:[],cur:{},best:{},snd:true});
@@ -300,11 +364,11 @@ let wTimer=null,writing=false,dirty=false;
 function save(now){S.t=Date.now();try{localStorage.setItem('wfa',JSON.stringify(S))}catch(e){}
   if(dbRef){clearTimeout(wTimer);if(now)flush();else wTimer=setTimeout(flush,1200)}}
 async function flush(){clearTimeout(wTimer);if(!dbRef)return;if(writing){dirty=true;return}writing=true;
-  try{await dbRef.set({json:JSON.stringify(S),t:S.t});synced=true;lastSync=Date.now()}catch(e){synced=false}
+  try{await dbRef.set({json:JSON.stringify(S),t:S.t});synced=true}catch(e){synced=false}
   writing=false;if(dirty){dirty=false;flush()}syncLabel()}
-function syncLabel(){const n=$('#syncn');if(!n)return;n.className='sync'+(synced?' on':'');n.innerHTML='<i></i>'+(synced?'Synced to your account':dbRef?'Syncing…':'Saved on this device')}
+function syncLabel(){const n=$('#syncn');if(!n)return;n.className='sync'+(synced?' on':'');n.innerHTML='<i></i>'+(synced?T().synced:dbRef?T().syncing:T().local)}
 async function pull(){if(!dbRef)return;try{const s=await dbRef.get();if(s.exists){const x=JSON.parse(s.data().json);
-  if(x&&x.v===1&&x.t>S.t){S=fix(x);track=S.track||'f';try{localStorage.setItem('wfa',JSON.stringify(S))}catch(e){}if(!sess)route(true)}
+  if(x&&x.v===1&&x.t>S.t){S=fix(x);track=S.track||'f';if(S.lang)setLang(S.lang);try{localStorage.setItem('wfa',JSON.stringify(S))}catch(e){}if(!sess)route(true)}
   else if(S.t>(x&&x.t||0))await flush()}else if(S.t)await flush();synced=true}catch(e){synced=false}syncLabel()}
 async function initSync(){try{const cl=window.claude;if(!cl||!cl.use)return;const [u,d]=await Promise.all([cl.use('user'),cl.use('db')]);
   if(!u||!d)return;const id=await u.id();if(!id)return;dbRef=d.doc('data/users/'+id+'/progress');syncLabel();await pull();
@@ -324,20 +388,19 @@ function due(t){const d=today();return Object.entries(S.it).filter(([k,v])=>k[0]
 function nextDue(t){const d=today();let min=null,n=0;for(const [k,v] of Object.entries(S.it)){if(k[0]!==t||v[0]<1||v[1]<=d)continue;if(min===null||v[1]<min){min=v[1];n=1}else if(v[1]===min)n++}return min===null?null:{days:min-d,n}}
 function stats(t,ids){let m=0,l=0,n=0;for(const c2 of items(t,ids)){n++;const b=box(t,c2);if(b>=MASTER)m++;else if(b>0)l++}return{m,l,n}}
 function nextBatch(t){for(const b of D.batches)if(!bdone(t,b)&&items(t,b.ids).length)return b;return null}
-const contName=k=>D.conts.find(c=>c.k===k).n;
 const fimg=(c2,h)=>'<img src="'+URLS[c2]+'" alt="" '+(h?'height="'+h+'" width="'+Math.round(h*(RATIO[c2]||1.5))+'"':'')+' decoding="async">';
 const flag=c2=>'<span class="f" style="--r:'+(RATIO[c2]||1.5)+'">'+fimg(c2)+'</span>';
 const bestTxt=k=>{const b=S.best[k];return Array.isArray(b)?b[0]+'/'+b[1]:''};
 const markDay=()=>{const d=today();if(!S.days.includes(d)){S.days.push(d);S.days=S.days.slice(-90)}};
-const inDays=n=>n<=0?'today':n===1?'tomorrow':'in '+n+' days';
 
-/* ---------- answer matching ---------- */
-const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,' and ').replace(/['’`.]/g,'').replace(/\bst\b/g,'saint').replace(/[^a-z0-9]+/g,' ').replace(/^the /,'').replace(/ city$/,'').trim();
+/* ---------- answer matching (English and Spanish both accepted) ---------- */
+const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,' and ').replace(/['’`.]/g,'').replace(/\bst\b/g,'saint').replace(/[^a-z0-9]+/g,' ').replace(/^(the|el|la|los|las) /,'').replace(/ city$/,'').trim();
 function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]}
-const accepts=(t,c)=>(t==='c'?c.capAlts.concat([c.cap]):[c.n].concat(c.alts)).map(norm);
+const ACC={};
+const accepts=(t,c)=>{const k=t+c.c2;if(ACC[k])return ACC[k];const l=t==='c'?c.capAlts.concat([c.cap],c.capeAlts||[],c.cape?[c.cape]:[]):[c.n,c.ne].concat(c.alts,c.nealts||[]);return ACC[k]=[...new Set(l.map(norm))]};
 function check(t,c2,input){const x=norm(input);if(!x)return{ok:false};const mine=accepts(t,C[c2]);
   if(mine.includes(x))return{ok:true,exact:true};
-  if(t==='c'&&c2==='GQ'&&x==='malabo')return{ok:true,exact:false,note:'Counted. Malabo was the capital until January 2026; it’s now Ciudad de la Paz.'};
+  if(t==='c'&&c2==='GQ'&&x==='malabo')return{ok:true,exact:false,note:T().malabo};
   for(const o of D.countries){if(o.c2===c2||!inTrack(t,o))continue;if(accepts(t,o).includes(x))return{ok:false,other:o}}
   const best=Math.min(...mine.map(a=>lev(a,x)));const tol=x.length>=10?2:x.length>=5?1:0;
   if(best>0&&best<=tol){for(const o of D.countries){if(o.c2===c2||!inTrack(t,o))continue;if(Math.min(...accepts(t,o).map(a=>lev(a,x)))<=best)return{ok:false}}return{ok:true,exact:false}}
@@ -358,7 +421,7 @@ const SND={ok:[[880,0,.14,'sine',.1],[1318.5,.07,.3,'sine',.09]],bad:[[220,0,.2,
 function tone(n){if(S.snd===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t0=AC.currentTime+.01;
   for(const [f,at,d,type,v] of SND[n]){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t0+at);
     g.gain.setValueAtTime(0,t0+at);g.gain.linearRampToValueAtTime(v,t0+at+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+at+d);o.connect(g);g.connect(AC.destination);o.start(t0+at);o.stop(t0+at+d+.05)}}catch(e){}}
-function sndIcon(){const on=S.snd!==false;$('#snd').innerHTML=on?'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6" fill="none"/></svg>';$('#snd').setAttribute('aria-label',on?'Turn sound off':'Turn sound on')}
+function sndIcon(){const on=S.snd!==false;$('#snd').innerHTML=on?'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6" fill="none"/></svg>';$('#snd').setAttribute('aria-label',on?T().soundOff:T().soundOn)}
 function toggleSound(){S.snd=S.snd===false;save();if(S.snd)tone('ok')}
 $('#snd').addEventListener('click',()=>{toggleSound();sndIcon()});
 function confetti(){if(RM)return;const cv=document.createElement('canvas');cv.className='confetti';$('#sess').appendChild(cv);const dpr=Math.min(2,devicePixelRatio||1);
@@ -392,7 +455,7 @@ function mapView(el,{bounds,hl=[],ctx=[],tap=null,cap=null,still=false}){
   const W=Math.round(el.clientWidth)||360,H=Math.round(el.clientHeight)||400;const m=buildMap(bounds,W,H);
   let capDot='';if(cap&&C[cap].clat!=null){const p=m.proj([C[cap].clon,C[cap].clat]);if(p)capDot='<circle class="cap" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="5"/>'}
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" class="'+(tap?'tap':'')+'"><g>'+m.paths+m.dots+capDot+'</g></svg>'+(still?'':
-    '<div class="mapctl"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="reset" aria-label="Reset view">⟲</button></div>');
+    '<div class="mapctl"><button type="button" data-z="in" aria-label="+">+</button><button type="button" data-z="out" aria-label="−">−</button><button type="button" data-z="reset" aria-label="⟲">⟲</button></div>');
   const svg=el.querySelector('svg'),g=svg.querySelector('g');
   const mark=(k,cls)=>svg.querySelectorAll('[data-k="'+k+'"]').forEach(n=>{n.classList.add(cls);n.parentNode.appendChild(n)});
   ctx.forEach(k=>mark(k,'ctx'));hl.forEach(k=>mark(k,'hl'));svg.querySelectorAll('.dot').forEach(n=>g.appendChild(n));const cd=svg.querySelector('.cap');cd&&g.appendChild(cd);
@@ -409,16 +472,16 @@ let homeGeo=null;
 function homeBase(){if(homeGeo)return homeGeo;const L=window.L;const W=1000,H=470;const proj=L.geoNaturalEarth1().fitExtent([[0,4],[W,H-4]],{type:'Sphere'});const path=L.geoPath(proj);
   const fs=FEAT.map(f=>({c2:f.c2,d:path(f),a:path.area(f)})).filter(x=>x.d);homeGeo={W,H,proj,fs};return homeGeo}
 function heroMap(t){const {W,H,proj,fs}=homeBase();
-  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" class="'+(t==='m'?'hm':'hc')+'" aria-label="World map coloured by progress">';
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" class="'+(t==='m'?'hm':'hc')+'">';
   if(t==='m'){for(const f of fs)s+='<path d="'+f.d+'" class="'+(f.c2&&C[f.c2]?lvl(t,f.c2):'x')+'"'+(f.c2?' data-k="'+f.c2+'"':'')+'/>';
     const big=new Set(fs.filter(f=>f.a>6).map(f=>f.c2));
     for(const c of D.countries){if(big.has(c.c2))continue;const p=proj([c.lon,c.lat]);s+='<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="2.6" class="'+lvl(t,c.c2)+'" data-k="'+c.c2+'"/>'}}
   else{for(const f of fs)s+='<path d="'+f.d+'"/>';
     for(const c of D.countries){if(!c.cap||c.clat==null)continue;const v=lvl(t,c.c2);const p=proj([c.clon,c.clat]);const x=p[0].toFixed(1),y=p[1].toFixed(1);
       if(v==='m')s+='<circle cx="'+x+'" cy="'+y+'" r="9" class="halo"/>';
-      s+='<circle cx="'+x+'" cy="'+y+'" r="'+(v==='m'?4:v==='l'?3.4:2.4)+'" class="'+v+'" data-k="'+c.c2+'"><title>'+esc(c.cap)+'</title></circle>'}}
+      s+='<circle cx="'+x+'" cy="'+y+'" r="'+(v==='m'?4:v==='l'?3.4:2.4)+'" class="'+v+'" data-k="'+c.c2+'"><title>'+esc(cp(c.c2))+'</title></circle>'}}
   return s+'</svg>'}
-function heroWall(){return '<div class="wall" role="img" aria-label="Flags coloured by progress">'+D.countries.filter(c=>!c.terr).map(c=>'<img src="'+URLS[c.c2]+'" alt="" title="'+esc(c.n)+'" class="'+lvl('f',c.c2)+'" data-k="'+c.c2+'" height="13" width="'+Math.round(13*(RATIO[c.c2]||1.5))+'">').join('')+'</div>'}
+function heroWall(){return '<div class="wall" role="img">'+D.countries.filter(c=>!c.terr).map(c=>'<img src="'+URLS[c.c2]+'" alt="" title="'+esc(nm(c.c2))+'" class="'+lvl('f',c.c2)+'" data-k="'+c.c2+'" height="13" width="'+Math.round(13*(RATIO[c.c2]||1.5))+'">').join('')+'</div>'}
 function thumb(b){const L=window.L;const W=600,H=160;const proj=projFor(boundsFor(b.ids,.9),W,H,6).clipExtent([[0,0],[W,H]]);const path=L.geoPath(proj);const set=new Set(b.ids);
   let s='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid slice" aria-hidden="true">';
   for(const f of FEAT){if(set.has(f.c2))continue;const d=path(f);if(d)s+='<path d="'+d+'"/>'}
@@ -427,81 +490,85 @@ function thumb(b){const L=window.L;const W=600,H=160;const proj=projFor(boundsFo
 
 /* ---------- screens ---------- */
 function route(keep){const y=scrollY;const h=location.hash.slice(1);if(D.conts.some(c=>c.k===h))contView(h);else home();window.scrollTo(0,keep?y:0);enter(keep)}
-function enter(soft){if(RM)return;const app=$('#app');
+function enter(soft){if(RM){fresh=null;return}const app=$('#app');
   app.querySelectorAll('.bar i').forEach((b,i)=>anim(b,[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:900,delay:120+i*40,easing:SOFT,fill:'backwards'}));
   const hero=app.querySelector('.hero');
-  if(soft){hero&&anim(hero,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:480,easing:SOFT});app.querySelectorAll('.lede,.legend').forEach(n=>anim(n,[{opacity:.2},{opacity:1}],{duration:380}));}
+  if(soft){hero&&anim(hero,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:480,easing:SOFT});app.querySelectorAll('.lede,.legend').forEach(n=>anim(n,[{opacity:.2},{opacity:1}],{duration:380}))}
   else{[...app.querySelectorAll('.today>*,.row,.batch,.practice>*')].slice(0,14).forEach((n,i)=>anim(n,[{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:560,delay:60+i*35,easing:SOFT,fill:'backwards'}));
     hero&&anim(hero,[{opacity:0,transform:'scale(.98)'},{opacity:1,transform:'none'}],{duration:800,easing:SOFT,fill:'backwards'})}
   if(fresh&&fresh.t===track){const ids=fresh.ids;setTimeout(()=>ids.forEach(c2=>app.querySelectorAll('.hero [data-k="'+c2+'"]').forEach(n=>n.classList.add('glow'))),500)}fresh=null}
-function tabsHtml(){return '<div class="tabs" role="tablist" style="--i:'+Object.keys(TRACKS).indexOf(track)+'"><span class="ind" aria-hidden="true"></span>'+Object.entries(TRACKS).map(([k,n],i)=>'<button class="tab" role="tab" data-t="'+k+'" aria-selected="'+(k===track)+'"><b>'+(i+1)+'</b>'+n+'</button>').join('')+'</div>'}
-function bindTabs(){document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.t===track)return;track=b.dataset.t;S.track=track;save();
-  const tabs=b.parentNode;tabs.style.setProperty('--i',Object.keys(TRACKS).indexOf(track));tabs.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===b));
-  const hero=$('#app .hero');const a=hero&&anim(hero,[{opacity:1},{opacity:0,transform:'translateY(-6px)'}],{duration:180,easing:'ease-in',fill:'forwards'});setTimeout(()=>route(true),RM?0:200)}))}
+function tabsHtml(){return '<div class="tabs" role="tablist" style="--i:'+'fcm'.indexOf(track)+'"><span class="ind" aria-hidden="true"></span>'+[...'fcm'].map((k,i)=>'<button class="tab" role="tab" data-t="'+k+'" aria-selected="'+(k===track)+'"><b>'+(i+1)+'</b>'+T().tracks[k]+'</button>').join('')+'</div>'}
+function langHtml(){return '<div class="lang" role="group" aria-label="Language / Idioma"><button data-l="es" aria-pressed="'+(LANG==='es')+'">ES</button><button data-l="en" aria-pressed="'+(LANG==='en')+'">EN</button></div>'}
+function bindTop(){document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.t===track)return;track=b.dataset.t;S.track=track;save();
+  const tabs=b.parentNode;tabs.style.setProperty('--i','fcm'.indexOf(track));tabs.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===b));
+  const hero=$('#app .hero');hero&&anim(hero,[{opacity:1},{opacity:0,transform:'translateY(-6px)'}],{duration:180,easing:'ease-in',fill:'forwards'});setTimeout(()=>route(true),RM?0:200)}));
+  document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.l===LANG)return;setLang(b.dataset.l);save();
+    const app=$('#app');const a=anim(app,[{opacity:1},{opacity:0}],{duration:150,fill:'forwards'});setTimeout(()=>{route(true);a&&a.cancel();anim(app,[{opacity:0},{opacity:1}],{duration:250})},RM?0:150)}))}
 function streak(){if(!S.days.length)return 0;let n=0,d=today();const set=new Set(S.days);if(!set.has(d))d--;while(set.has(d)){n++;d--}return n}
-function legend(st,unit){return '<div class="legend num"><span><i style="background:var(--mark)"></i>Mastered '+st.m+'</span><span><i style="background:var(--learn)"></i>Learned '+st.l+'</span><span><i style="background:rgba(255,255,255,.28)"></i>Not started '+(st.n-st.m-st.l)+'</span></div><p class="legnote">Learned means you finished it in a batch. Mastered means you got it right in 3 reviews in a row.</p>'}
-function home(){const all=D.countries.filter(c=>!c.terr).map(c=>c.c2);const st=stats(track,all);const dn=due(track);const nb=nextBatch(track);const cur=S.cur[track];const cb=cur?D.batches[cur.bid]:null;
-  const sk=streak();const nd=nextDue(track);
-  let goBtn;
-  if(cb){const pct=Math.round(cur.done/Math.max(1,cur.total)*100);goBtn='<button class="big go" id="goNext"><strong>Continue '+esc(cb.label)+'</strong><span>'+pct+'% done, '+esc(contName(cb.cont))+'</span><span class="mini-prog"><i style="width:'+pct+'%"></i></span></button>'}
-  else if(nb)goBtn='<button class="big go" id="goNext"><strong>Learn '+esc(nb.label)+'</strong><span>'+esc(contName(nb.cont))+', '+items(track,nb.ids).length+' new '+UNIT[track]+'</span></button>';
-  else goBtn='<button class="big go" disabled><strong>Every batch learned</strong><span>Keep up your reviews</span></button>';
-  const revBtn='<button class="big rev" id="goRev" '+(dn.length?'':'disabled')+'><strong>'+(dn.length?'Review '+Math.min(dn.length,30)+' due':'Nothing to review')+'</strong><span>'+(dn.length?(dn.length>30?dn.length+' due in total':'Keeps what you learned'):nd?nd.n+' due '+inDays(nd.days):'Finish a batch to start reviews')+'</span></button>';
-  const tests=['all'].map(()=>{const b=bestTxt(track+':all');return '<button class="card" data-test="all"><strong>Test everything</strong><span>Random '+UNIT[track]+' from every continent and territory'+(b?'. Best: '+b:'')+'</span></button>'}).join('');
-  $('#app').innerHTML='<div class="band"><div class="wrap"><div class="top"><h1 class="wide">Learn the world</h1>'+(sk?'<span class="streak">'+sk+'-day streak</span>':'')+'</div>'+tabsHtml()+
-   '<p class="lede">'+LEDE[track]+'</p><div class="hero">'+(track==='f'?heroWall():heroMap(track))+'</div>'+legend(st)+'</div></div>'+
+function legend(st){const t=T();const fem=LANG==='es'&&track!=='m';return '<div class="legend num"><span><i style="background:var(--mark)"></i>'+(fem?'Dominadas':t.mastered)+' '+st.m+'</span><span><i style="background:var(--learn)"></i>'+(fem?'Aprendidas':t.learned)+' '+st.l+'</span><span><i style="background:rgba(255,255,255,.28)"></i>'+t.notStarted+' '+(st.n-st.m-st.l)+'</span></div><p class="legnote">'+t.legnote+'</p>'}
+function home(){const t=T();const all=D.countries.filter(c=>!c.terr).map(c=>c.c2);const st=stats(track,all);const dn=due(track);const nb=nextBatch(track);const cur=S.cur[track];const cb=cur?D.batches[cur.bid]:null;
+  const sk=streak();const nd=nextDue(track);let goBtn;
+  if(cb){const pct=Math.round(cur.done/Math.max(1,cur.total)*100);goBtn='<button class="big go" id="goNext"><strong>'+esc(t.cont(bl(cb)))+'</strong><span>'+esc(t.pctDone(pct,contName(cb.cont)))+'</span><span class="mini-prog"><i style="width:'+pct+'%"></i></span></button>'}
+  else if(nb)goBtn='<button class="big go" id="goNext"><strong>'+esc(t.learnB(bl(nb)))+'</strong><span>'+esc(t.newN(contName(nb.cont),items(track,nb.ids).length,t.unit[track]))+'</span></button>';
+  else goBtn='<button class="big go" disabled><strong>'+t.allDone+'</strong><span>'+t.keepUp+'</span></button>';
+  const revBtn='<button class="big rev" id="goRev" '+(dn.length?'':'disabled')+'><strong>'+(dn.length?t.review(Math.min(dn.length,30)):t.nothing)+'</strong><span>'+(dn.length?(dn.length>30?t.dueTotal(dn.length):t.keeps):nd?t.dueIn(nd.n,t.days(nd.days)):t.finishFirst)+'</span></button>';
+  const b=bestTxt(track+':all');
+  $('#app').innerHTML='<div class="band"><div class="wrap"><div class="top"><h1 class="wide">'+t.title+'</h1><div class="tr">'+langHtml()+(sk?'<span class="streak">'+t.streak(sk)+'</span>':'')+'</div></div>'+tabsHtml()+
+   '<p class="lede">'+t.lede[track]+'</p><div class="hero">'+(track==='f'?heroWall():heroMap(track))+'</div>'+legend(st)+'</div></div>'+
    '<div class="wrap"><div class="today">'+goBtn+revBtn+'</div>'+
-   '<h2>Continents</h2><div class="list">'+D.conts.map(ct=>{const ids=D.countries.filter(c=>c.cont===ct.k).map(c=>c.c2);const s=stats(track,ids);
-     return '<button class="row" data-c="'+ct.k+'"><span><span class="t">'+ct.n+'</span><br><span class="s num">'+s.l+' learned, '+s.m+' mastered, of '+s.n+'</span></span><span class="chev" aria-hidden="true">›</span><span class="bar"><i class="m" style="width:'+(s.m/s.n*100)+'%"></i><i class="l" style="width:'+(s.l/s.n*100)+'%"></i></span></button>'}).join('')+'</div>'+
-   '<h2>Practice</h2><div class="practice">'+tests+(track==='f'?'<button class="card" id="look"><strong>Lookalike flags</strong><span>Tell apart flags that are easy to mix up</span></button>':'')+'</div>'+
-   '<div class="foot"><span class="sync" id="syncn"></span><span class="sp"></span><button class="tog" id="sndT">Sound '+(S.snd===false?'off':'on')+'</button><button class="link" id="moveP">Move progress</button><button class="link" id="reset">Reset progress</button></div>'+(OFFLINE?'':'<p class="s" style="margin:-18px 0 30px">Want it without internet? Open <a href="'+PWA+'" style="color:inherit">the offline app</a> on your phone and add it to your Home Screen.</p>')+'</div>';
-  syncLabel();bindTabs();
+   '<h2>'+t.continents+'</h2><div class="list">'+D.conts.map(ct=>{const ids=D.countries.filter(c=>c.cont===ct.k).map(c=>c.c2);const s=stats(track,ids);
+     return '<button class="row" data-c="'+ct.k+'"><span><span class="t">'+contName(ct.k)+'</span><br><span class="s num">'+t.rowStat(s.l,s.m,s.n)+'</span></span><span class="chev" aria-hidden="true">›</span><span class="bar"><i class="m" style="width:'+(s.m/s.n*100)+'%"></i><i class="l" style="width:'+(s.l/s.n*100)+'%"></i></span></button>'}).join('')+'</div>'+
+   '<h2>'+t.practice+'</h2><div class="practice"><button class="card" data-test="all"><strong>'+t.testAll+'</strong><span>'+t.testAllSub(t.unit[track])+(b?t.best(b):'')+'</span></button>'+
+   (track==='f'?'<button class="card" id="look"><strong>'+t.look+'</strong><span>'+t.lookSub+'</span></button>':'')+'</div>'+
+   '<div class="foot"><span class="sync" id="syncn"></span><span class="sp"></span><button class="tog" id="sndT">'+t.sound(S.snd!==false)+'</button><button class="link" id="moveP">'+t.move+'</button><button class="link" id="reset">'+t.reset+'</button></div>'+
+   (OFFLINE?'':'<p class="s" style="margin:-18px 0 30px">'+t.offline+'</p>')+'</div>';
+  syncLabel();bindTop();
   $('#goNext')?.addEventListener('click',()=>startBatch(cb||nb));$('#goRev').addEventListener('click',startReview);
   document.querySelectorAll('.row[data-c]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.c}));
   $('[data-test=all]').addEventListener('click',()=>testDialog(null));
   $('#look')?.addEventListener('click',startLook);$('#reset').addEventListener('click',resetDialog);$('#moveP').addEventListener('click',moveDialog);
-  $('#sndT').addEventListener('click',e=>{toggleSound();e.target.textContent='Sound '+(S.snd===false?'off':'on')})}
+  $('#sndT').addEventListener('click',e=>{toggleSound();e.target.textContent=T().sound(S.snd!==false)})}
 function batchVis(b,its){if(track==='f')return '<span class="strip">'+its.map(c2=>fimg(c2,22)).join('')+'</span>';
-  if(track==='c')return '<span class="chips">'+its.map(c2=>'<span class="chip '+lvl('c',c2)+'"><i></i>'+esc(C[c2].cap)+'</span>').join('')+'</span>';
+  if(track==='c')return '<span class="chips">'+its.map(c2=>'<span class="chip '+lvl('c',c2)+'"><i></i>'+esc(cp(c2))+'</span>').join('')+'</span>';
   return '<span class="thumb">'+thumb(b)+'</span>'}
-function contView(k){const bs=batchesOf(k);const ids=D.countries.filter(c=>c.cont===k).map(c=>c.c2);const s=stats(track,ids);const word=k==='tr'?'places':'countries';const cur=S.cur[track];
+function contView(k){const t=T();const bs=batchesOf(k);const ids=D.countries.filter(c=>c.cont===k).map(c=>c.c2);const s=stats(track,ids);const word=k==='tr'?t.places:t.countries;const cur=S.cur[track];const unit=k==='tr'?t.places:t.unit[track];
   const best=bestTxt(track+':'+k);
-  $('#app').innerHTML='<div class="head"><div class="wrap"><button class="back" id="back">‹ All continents</button><h1 class="wide">'+contName(k)+'</h1><p class="num">'+s.n+' '+word+'. '+s.l+' learned, '+s.m+' mastered.</p>'+tabsHtml()+'</div></div>'+
-   '<div class="wrap"><h2>Batches</h2><div class="list">'+bs.map(b=>{const its=items(track,b.ids);if(!its.length)return '';const done=bdone(track,b),un=unlocked(track,b);const st=stats(track,b.ids);const going=cur&&cur.bid===b.id;
-     return '<button class="batch" data-b="'+b.id+'" '+(un?'':'disabled')+'><span><span class="t">'+esc(b.label)+'</span><br><span class="s num">'+its.length+' '+(k==='tr'?'places':UNIT[track])+(done?', '+st.m+' mastered':'')+'</span></span><span class="pill '+(going?'go':done?'done':un?'go':'')+'">'+(going?'Continue':done?'Learned':un?'Start':'Locked')+'</span><span class="vis">'+batchVis(b,its)+'</span></button>'}).join('')+'</div>'+
-   '<h2>All '+word+'</h2><p class="s" style="margin:-4px 0 12px">The three squares show your flag, capital and map progress.</p><div class="list">'+D.countries.filter(c=>c.cont===k).map(c=>'<button class="crow" data-k="'+c.c2+'">'+fimg(c.c2)+'<span><span class="t">'+esc(c.n)+'</span><br><span class="s">'+esc(c.cap||'No official capital')+'</span></span><span class="st3" aria-label="Flag, capital, map progress">'+['f','c','m'].map(t=>'<i class="'+(inTrack(t,c)?lvl(t,c.c2):'')+'"></i>').join('')+'</span></button>').join('')+'</div>'+
-   '<h2>Test</h2><div class="practice"><button class="card" id="ctest"><strong>Test '+contName(k)+'</strong><span>'+s.n+' '+(k==='tr'?'places':UNIT[track])+', no hints'+(best?'. Best: '+best:'')+'</span></button></div><div class="foot"><span class="sync" id="syncn"></span></div></div>';
-  syncLabel();$('#back').addEventListener('click',()=>{location.hash=''});bindTabs();
+  $('#app').innerHTML='<div class="head"><div class="wrap"><div class="top" style="align-items:center"><button class="back" id="back">'+t.allConts+'</button>'+langHtml()+'</div><h1 class="wide">'+contName(k)+'</h1><p class="num">'+t.contSum(s.n,word,s.l,s.m)+'</p>'+tabsHtml()+'</div></div>'+
+   '<div class="wrap"><h2>'+t.batches+'</h2><div class="list">'+bs.map(b=>{const its=items(track,b.ids);if(!its.length)return '';const done=bdone(track,b),un=unlocked(track,b);const st=stats(track,b.ids);const going=cur&&cur.bid===b.id;
+     return '<button class="batch" data-b="'+b.id+'" '+(un?'':'disabled')+'><span><span class="t">'+esc(bl(b))+'</span><br><span class="s num">'+its.length+' '+unit+(done?', '+st.m+' '+t.mastered.toLowerCase():'')+'</span></span><span class="pill '+(going?'go':done?'done':un?'go':'')+'">'+(going?t.pills.go:done?t.pills.done:un?t.pills.start:t.pills.locked)+'</span><span class="vis">'+batchVis(b,its)+'</span></button>'}).join('')+'</div>'+
+   '<h2>'+t.allOf(word)+'</h2><p class="s" style="margin:-4px 0 12px">'+t.squares+'</p><div class="list">'+D.countries.filter(c=>c.cont===k).sort((a,b)=>nm(a.c2).localeCompare(nm(b.c2),LANG)).map(c=>'<button class="crow" data-k="'+c.c2+'">'+fimg(c.c2)+'<span><span class="t">'+esc(nm(c.c2))+'</span><br><span class="s">'+esc(c.cap?cp(c.c2):t.noCap)+'</span></span><span class="st3">'+[...'fcm'].map(x=>'<i class="'+(inTrack(x,c)?lvl(x,c.c2):'')+'"></i>').join('')+'</span></button>').join('')+'</div>'+
+   '<h2>'+t.test+'</h2><div class="practice"><button class="card" id="ctest"><strong>'+t.testOf(contName(k))+'</strong><span>'+t.noHints(s.n,unit)+(best?t.best(best):'')+'</span></button></div><div class="foot"><span class="sync" id="syncn"></span></div></div>';
+  syncLabel();$('#back').addEventListener('click',()=>{location.hash=''});bindTop();
   document.querySelectorAll('.batch[data-b]').forEach(b=>b.addEventListener('click',()=>{const bt=D.batches[+b.dataset.b];if(!unlocked(track,bt))return;startBatch(bt)}));
   document.querySelectorAll('.crow').forEach(b=>b.addEventListener('click',()=>countryCard(b.dataset.k)));
   $('#ctest').addEventListener('click',()=>testDialog(k))}
-function countryCard(c2){const c=C[c2];const word={n:'Not started',l:'Learned',m:'Mastered'};
-  dialog('<div class="dflag">'+flag(c2)+'</div><h3 class="wide">'+esc(c.n)+'</h3><dl class="facts"><dt>Capital</dt><dd>'+esc(c.cap||'No official capital')+'</dd><dt>Region</dt><dd>'+esc(D.batches[c.b].label)+'</dd>'+
-    ['f','c','m'].filter(t=>inTrack(t,c)).map(t=>'<dt>'+TRACKS[t]+'</dt><dd>'+word[lvl(t,c2)]+'</dd>').join('')+'</dl><div class="mapbox small" id="cmap"></div><button class="btn alt" id="dno">Close</button>',()=>{
+function countryCard(c2){const t=T();const c=C[c2];
+  dialog('<div class="dflag">'+flag(c2)+'</div><h3 class="wide">'+esc(nm(c2))+'</h3><dl class="facts"><dt>'+t.capital+'</dt><dd>'+esc(c.cap?cp(c2):t.noCap)+'</dd><dt>'+t.region+'</dt><dd>'+esc(bl(D.batches[c.b]))+'</dd>'+
+    [...'fcm'].filter(x=>inTrack(x,c)).map(x=>'<dt>'+t.tracks[x]+'</dt><dd>'+t.status[lvl(x,c2)]+'</dd>').join('')+'</dl><div class="mapbox small" id="cmap"></div><button class="btn alt" id="dno">'+t.close+'</button>',()=>{
     $('#dno').onclick=closeDlg;requestAnimationFrame(()=>mapView($('#cmap'),{bounds:boundsFor([c2],2.2),hl:[c2],cap:c.cap?c2:null,still:true}))})}
 function dialog(html,bind){$('#dlgbody').innerHTML=html;$('#dlg').classList.add('on');bind&&bind();const f=$('#dlgbody button');f&&f.focus({preventScroll:true})}
 const closeDlg=()=>$('#dlg').classList.remove('on');
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
-function resetDialog(){dialog('<h3>Reset all progress?</h3><p style="color:var(--mute)">This clears every track, batch and review on all your devices. It can’t be undone.</p><div class="btns"><button class="btn alt" id="dno">Keep progress</button><button class="btn red" id="dyes">Reset</button></div>',()=>{
-  $('#dno').onclick=closeDlg;$('#dyes').onclick=()=>{const snd=S.snd;S=blank();S.snd=snd;S.track=track;save(true);closeDlg();route()}})}
-function moveDialog(){const code=btoa(unescape(encodeURIComponent(JSON.stringify({v:1,it:S.it,bd:S.bd,best:S.best,days:S.days}))));
-  dialog('<h3>Move progress</h3><p style="color:var(--mute)">Copy this code on one device, then paste it on the other. Progress is combined, so nothing gets lost.</p><textarea id="mcode" readonly rows="3" style="width:100%;font:13px/1.4 system-ui;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel);color:var(--ink);resize:none">'+code+'</textarea><button class="btn" id="mcopy">Copy code</button>'+
-   '<textarea id="mpaste" rows="3" placeholder="Paste a code from your other device" style="width:100%;font:16px/1.4 system-ui;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);resize:none"></textarea><button class="btn alt" id="mload">Load pasted code</button><p id="mmsg" class="s" role="status"></p><button class="link" id="dno">Close</button>',()=>{
+function resetDialog(){const t=T();dialog('<h3>'+t.resetQ+'</h3><p style="color:var(--mute)">'+t.resetBody+'</p><div class="btns"><button class="btn alt" id="dno">'+t.keep+'</button><button class="btn red" id="dyes">'+t.resetGo+'</button></div>',()=>{
+  $('#dno').onclick=closeDlg;$('#dyes').onclick=()=>{const snd=S.snd,lang=S.lang;S=blank();S.snd=snd;S.lang=lang;S.track=track;save(true);closeDlg();route()}})}
+function moveDialog(){const t=T();const code=btoa(unescape(encodeURIComponent(JSON.stringify({v:1,it:S.it,bd:S.bd,best:S.best,days:S.days}))));
+  const ta='width:100%;font:16px/1.4 system-ui;border:1.5px solid var(--line);border-radius:10px;padding:10px;color:var(--ink);resize:none;';
+  dialog('<h3>'+t.move+'</h3><p style="color:var(--mute)">'+t.moveBody+'</p><textarea id="mcode" readonly rows="3" style="'+ta+'font-size:13px;background:var(--panel)">'+code+'</textarea><button class="btn" id="mcopy">'+t.copy+'</button>'+
+   '<textarea id="mpaste" rows="3" placeholder="'+esc(t.pastePh)+'" style="'+ta+'background:var(--bg)"></textarea><button class="btn alt" id="mload">'+t.load+'</button><p id="mmsg" class="s" role="status"></p><button class="link" id="dno">'+t.close+'</button>',()=>{
    $('#dno').onclick=closeDlg;
-   $('#mcopy').onclick=async()=>{const t=$('#mcode');t.select();let ok=false;try{await navigator.clipboard.writeText(code);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}$('#mcopy').textContent=ok?'Copied':'Select the code and copy it'};
+   $('#mcopy').onclick=async()=>{const x=$('#mcode');x.select();let ok=false;try{await navigator.clipboard.writeText(code);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}$('#mcopy').textContent=ok?t.copied:t.copyHand};
    $('#mload').onclick=()=>{const m=$('#mmsg');try{const x=JSON.parse(decodeURIComponent(escape(atob($('#mpaste').value.trim()))));if(!x||x.v!==1||typeof x.it!=='object')throw 0;
      let n=0;for(const [k,v] of Object.entries(x.it)){const cur=S.it[k];if(!Array.isArray(v))continue;if(!cur||v[0]>cur[0]){S.it[k]=v;n++}}
      Object.assign(S.bd,x.bd||{});for(const [k,v] of Object.entries(x.best||{})){const c=S.best[k];if(Array.isArray(v)&&(!Array.isArray(c)||v[0]/v[1]>c[0]/c[1]))S.best[k]=v}
-     S.days=[...new Set(S.days.concat(x.days||[]))].sort((a,b)=>a-b).slice(-90);save(true);m.textContent='Loaded. '+n+' items updated.';route(true)}
-     catch(e){m.textContent='That code didn’t work. Copy it again from the other device and paste the whole thing.'}}})}
-function testDialog(k){const pool=D.countries.filter(c=>(k?c.cont===k:true)&&inTrack(track,c)).map(c=>c.c2);
-  dialog('<h3>'+(k?'Test '+contName(k):'Test everything')+'</h3><p style="color:var(--mute)">'+TRACKS[track]+', no hints. '+pool.length+' to choose from'+(k?'':', territories included')+'. Tests don’t change your progress.</p><div class="btns">'+
-   (pool.length>20?'<button class="btn" data-n="20">20 questions</button>':'')+'<button class="btn '+(pool.length>20?'alt':'')+'" data-n="'+pool.length+'">All '+pool.length+'</button></div><button class="link" id="dno">Cancel</button>',()=>{
+     S.days=[...new Set(S.days.concat(x.days||[]))].sort((a,b)=>a-b).slice(-90);save(true);m.textContent=t.loaded(n);route(true)}
+     catch(e){m.textContent=t.badCode}}})}
+function testDialog(k){const t=T();const pool=D.countries.filter(c=>(k?c.cont===k:true)&&inTrack(track,c)).map(c=>c.c2);
+  dialog('<h3>'+(k?t.testOf(contName(k)):t.testAll)+'</h3><p style="color:var(--mute)">'+t.testBody(t.tracks[track],pool.length,!k)+'</p><div class="btns">'+
+   (pool.length>20?'<button class="btn" data-n="20">'+t.q20+'</button>':'')+'<button class="btn '+(pool.length>20?'alt':'')+'" data-n="'+pool.length+'">'+t.allN(pool.length)+'</button></div><button class="link" id="dno">'+t.cancel+'</button>',()=>{
    $('#dno').onclick=closeDlg;document.querySelectorAll('#dlgbody [data-n]').forEach(b=>b.onclick=()=>{closeDlg();startTest(shuffle(pool).slice(0,+b.dataset.n),k||'all')})})}
 
 /* ---------- feedback sheet ---------- */
 const ICO_OK='<svg viewBox="0 0 24 24"><path class="draw" d="M5 12.5l4.3 4.3L19 7.2"/></svg>',ICO_BAD='<svg viewBox="0 0 24 24"><path class="draw" d="M7 7l10 10M17 7L7 17"/></svg>';
-const OKW=['Correct','Nice','Got it','Spot on','Exactly','Yes'];
 let tok=0;
 function sheet({ok,title,detail='',btns=[],auto=null}){const s=$('#sheet');const my=++tok;
   s.className='sheet '+(ok?'ok':'bad');
@@ -513,32 +580,32 @@ function sheet({ok,title,detail='',btns=[],auto=null}){const s=$('#sheet');const
   if(auto){const go=run(auto);sess.enter=go;s.onclick=go;setTimeout(go,RM?1100:950)}
   else{s.onclick=null;sess.enter=btns.length?run(btns[btns.length-1].fn):null;const pb=s.querySelector('.btn:not(.alt)');pb&&setTimeout(()=>pb.focus({preventScroll:true}),80)}}
 function hideSheet(){tok++;const s=$('#sheet');s.classList.remove('on');s.onclick=null;$('#stage').classList.remove('sheeted');if(sess)sess.enter=null}
-function praise(extra){sess.combo=(sess.combo||0)+1;const c=sess.combo;tone('ok');return{ok:true,title:OKW[Math.random()*OKW.length|0],detail:extra||(c>=3?c+' in a row':'')}}
+function praise(extra){sess.combo=(sess.combo||0)+1;const c=sess.combo;tone('ok');const w=T().okw;return{ok:true,title:w[Math.random()*w.length|0],detail:extra||(c>=3?T().row(c):'')}}
 function miss(){sess.combo=0;tone('bad')}
 function setOrigin(b,ev){const r=b.getBoundingClientRect();const x=ev&&ev.clientX?ev.clientX-r.left:r.width/2,y=ev&&ev.clientY?ev.clientY-r.top:r.height/2;b.style.setProperty('--x',x+'px');b.style.setProperty('--y',y+'px')}
 
 /* ---------- sessions ---------- */
+let lastPct=0;
 function open(s){sess=s;hideSheet();sndIcon();const el=$('#sess');el.classList.add('on');document.body.style.overflow='hidden';$('#pbar').style.width='0';lastPct=0;
   anim(el,[{opacity:0,transform:'translateY(28px)'},{opacity:1,transform:'none'}],{duration:460,easing:SOFT});step()}
 function close(){hideSheet();const s=sess;sess=null;if(s&&s.kind==='batch'&&!s.finished)persistBatch(s);save(true);const el=$('#sess');
   const a=anim(el,[{opacity:1},{opacity:0,transform:'translateY(18px)'}],{duration:220,easing:'ease-in'});
-  const done=()=>{el.classList.remove('on');document.body.style.overflow='';route();if(s&&s.kind==='batch'&&!s.finished&&s.done>0)toast('Saved. You’ll pick up where you left off.')};if(a)a.onfinish=done;else done()}
+  const done=()=>{el.classList.remove('on');document.body.style.overflow='';route();if(s&&s.kind==='batch'&&!s.finished&&s.done>0)toast(T().saved)};if(a)a.onfinish=done;else done()}
 $('#quit').addEventListener('click',()=>close());
 function persistBatch(s){if(!s.done){delete S.cur[s.t];return}S.cur[s.t]={bid:s.b.id,pi:s.pi,li:s.phases[0].i,q1:s.phases[1].q.slice(),q2:s.phases[2].q.slice(),done:s.done,total:s.done+remaining(s)}}
 function startBatch(b){if(!b)return;const t=track;const its=items(t,b.ids);const cur=S.cur[t];
-  const s={kind:'batch',t,b,done:0,pi:0,view:boundsFor(b.ids,.55),scope:b.ids,learned:[],
-    phases:[{type:'learn',q:its.slice(),i:0,label:'Learn'},{type:'mc',q:shuffle(its),label:'Pick the answer'},{type:'recall',q:shuffle(its),label:t==='m'?'Find it':'Type it'}]};
+  const s={kind:'batch',t,b,done:0,pi:0,view:boundsFor(b.ids,.55),scope:b.ids,
+    phases:[{type:'learn',q:its.slice(),i:0,ph:'learn'},{type:'mc',q:shuffle(its),ph:'mc'},{type:'recall',q:shuffle(its),ph:t==='m'?'find':'type'}]};
   if(cur&&cur.bid===b.id){s.pi=cur.pi;s.phases[0].i=cur.li;s.phases[1].q=cur.q1.filter(x=>its.includes(x));s.phases[2].q=cur.q2.filter(x=>its.includes(x));s.done=cur.done}
   else{delete S.cur[t]}
   open(s)}
-function startReview(){const t=track;const ids=due(t).slice(0,30);if(!ids.length)return;open({kind:'review',t,done:0,phases:[{type:'recall',q:shuffle(ids),label:'Review'}],pi:0,first:new Set(),right:0,total:ids.length,missed:[]})}
-function startTest(ids,scope){open({kind:'test',t:track,scope:null,testKey:track+':'+scope,done:0,phases:[{type:'recall',q:ids,label:'Test'}],pi:0,right:0,total:ids.length,missed:[]})}
+function startReview(){const t=track;const ids=due(t).slice(0,30);if(!ids.length)return;open({kind:'review',t,done:0,phases:[{type:'recall',q:shuffle(ids),ph:'review'}],pi:0,first:new Set(),right:0,total:ids.length,missed:[]})}
+function startTest(ids,scope){open({kind:'test',t:track,testKey:track+':'+scope,done:0,phases:[{type:'recall',q:ids,ph:'test'}],pi:0,right:0,total:ids.length,missed:[]})}
 function startLook(){const qs=[];const groups=D.look;for(let i=0;i<14;i++){const g=groups[Math.random()*groups.length|0];qs.push({c2:g[Math.random()*g.length|0],g})}
-  open({kind:'look',t:'f',done:0,phases:[{type:'look',q:qs,label:'Lookalikes'}],pi:0,right:0,total:qs.length,missed:[]})}
+  open({kind:'look',t:'f',done:0,phases:[{type:'look',q:qs,ph:'look'}],pi:0,right:0,total:qs.length,missed:[]})}
 function remaining(s){s=s||sess;let r=0;s.phases.forEach((p,i)=>{if(i<s.pi)return;r+=p.type==='learn'?p.q.length-p.i:p.q.length});return r}
-let lastPct=0;
 function progress(){const r=remaining();const pct=sess.done/Math.max(1,sess.done+r)*100;const b=$('#pbar');b.style.width=pct+'%';
-  if(pct>lastPct&&!RM){b.classList.remove('glint');void b.offsetWidth;b.classList.add('glint')}lastPct=pct;const p=sess.phases[sess.pi];$('#phase').textContent=p?p.label:'Done'}
+  if(pct>lastPct&&!RM){b.classList.remove('glint');void b.offsetWidth;b.classList.add('glint')}lastPct=pct;const p=sess.phases[sess.pi];$('#phase').textContent=T().ph[p?p.ph:'done']}
 function viewFor(c2){if(sess.view)return sess.view;const c=C[c2];if(c.terr)return boundsFor(D.batches[c.b].ids,1.2);return CONT_VIEW[c.cont]}
 function step(dir){const p=sess.phases[sess.pi];if(!p){finish();return}
   if(p.type==='learn'?p.i>=p.q.length:!p.q.length){sess.pi++;return step(dir)}progress();sess.dir=dir||1;
@@ -554,21 +621,21 @@ function shell(html,mapq){const st=$('#stage');const old=st.querySelector('.inne
     else old.remove()}
   const n=document.createElement('div');n.className='inner'+(mapq?' mapq':'');n.innerHTML=html;st.appendChild(n);st.scrollTop=0;
   anim(n,[{opacity:0,transform:'translateX('+(48*d)+'px)'},{opacity:1,transform:'none'}],{duration:560,easing:SOFT});stagger(n);return n}
-const countryLine=c2=>'<div class="country">'+fimg(c2,34)+'<p class="n wide">'+esc(C[c2].n)+'</p></div>';
+const countryLine=c2=>'<div class="country">'+fimg(c2,34)+'<p class="n wide">'+esc(nm(c2))+'</p></div>';
 function swipe(el,onL,onR){let x0=null,y0=0;el.addEventListener('touchstart',e=>{if(e.target.closest('.mapbox'))return;x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
   el.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){dx<0?onL():onR&&onR()}},{passive:true})}
-function learnCard(p){const c2=p.q[p.i],c=C[c2],t=sess.t;const n=p.q.length;
-  let body='<p class="ask num">'+(p.i+1)+' of '+n+'</p>';
-  if(t==='f')body+='<div class="flag">'+flag(c2)+'</div><div class="answer" data-in><p class="n wide">'+esc(c.n)+'</p></div>';
-  else if(t==='c')body+='<div data-in>'+countryLine(c2)+'</div><div class="capbig" data-in><p class="n wide">'+esc(c.cap)+'</p></div>';
-  else body+='<div class="mapbox" id="mb"></div><div class="answer" data-in><p class="n wide">'+esc(c.n)+'</p></div>';
-  body+='<div class="spacer"></div>'+(t!=='m'?'<p class="hint">Swipe or tap Next</p>':'')+'<div class="btns">'+(p.i>0?'<button class="btn alt" id="prev">Back</button>':'')+'<button class="btn" id="nx">'+(p.i===n-1?'Start practice':'Next')+'</button></div>';
-  const node=shell(body,t==='m');
-  if(t==='m')mapView($('#mb'),{bounds:sess.view,hl:[c2],ctx:sess.scope.filter(x=>x!==c2)});
+function learnCard(p){const t=T();const c2=p.q[p.i],tr=sess.t;const n=p.q.length;
+  let body='<p class="ask num">'+t.of(p.i+1,n)+'</p>';
+  if(tr==='f')body+='<div class="flag">'+flag(c2)+'</div><div class="answer" data-in><p class="n wide">'+esc(nm(c2))+'</p></div>';
+  else if(tr==='c')body+='<div data-in>'+countryLine(c2)+'</div><div class="capbig" data-in><p class="n wide">'+esc(cp(c2))+'</p></div>';
+  else body+='<div class="mapbox" id="mb"></div><div class="answer" data-in><p class="n wide">'+esc(nm(c2))+'</p></div>';
+  body+='<div class="spacer"></div>'+(tr!=='m'?'<p class="hint">'+t.swipe+'</p>':'')+'<div class="btns">'+(p.i>0?'<button class="btn alt" id="prev">'+t.prev+'</button>':'')+'<button class="btn" id="nx">'+(p.i===n-1?t.startP:t.next)+'</button></div>';
+  const node=shell(body,tr==='m');
+  if(tr==='m')mapView($('#mb'),{bounds:sess.view,hl:[c2],ctx:sess.scope.filter(x=>x!==c2)});
   const fwd=()=>{if(!node.isConnected||node.classList.contains('ghost'))return;p.i++;sess.done++;step(1)},back=()=>{if(!node.isConnected||node.classList.contains('ghost')||p.i<1)return;p.i--;sess.done--;step(-1)};
   $('#nx').onclick=fwd;$('#prev')&&($('#prev').onclick=back);swipe(node,fwd,back);$('#nx').focus({preventScroll:true});
   sess.key=e=>{if(e.key==='ArrowRight')fwd();if(e.key==='ArrowLeft')back()}}
-function distract(c2,n,t,field){const c=C[c2];const val=x=>field(C[x]);const pick=new Set([val(c2)]);const out=[c2];
+function distract(c2,n,t,field){const c=C[c2];const val=x=>field(x);const pick=new Set([val(c2)]);const out=[c2];
   const pools=[t==='f'?(D.look.filter(g=>g.includes(c2)).flat()):[],(sess.scope||[]),shuffle(D.countries.filter(o=>o.cont===c.cont||(c.terr&&!o.terr&&o.sub===c.sub)).map(o=>o.c2)),shuffle(D.countries.map(o=>o.c2))];
   for(const pool of pools)for(const x of shuffle(pool)){if(out.length>=n)break;if(!inTrack(t,C[x])||pick.has(val(x)))continue;pick.add(val(x));out.push(x)}
   return shuffle(out)}
@@ -576,62 +643,62 @@ function bindChoices(c2,onPick){const btns=[...document.querySelectorAll('#stage
   const choose=(b,ev)=>{if(!b||b.disabled)return;btns.forEach(x=>x.disabled=true);b.closest('.opts').classList.add('answered');const ok=b.dataset.x===c2;setOrigin(b,ev);b.classList.add(ok?'ok':'bad');
     if(ok)pop(b);else{shake(b);const r=btns.find(x=>x.dataset.x===c2);setTimeout(()=>{setOrigin(r);r.classList.add('ok');pop(r)},160)}onPick(ok)};
   btns.forEach(b=>b.onclick=ev=>choose(b,ev));sess.key=e=>{const n=+e.key;if(n>=1&&n<=btns.length)choose(btns[n-1])};sess.enter=null}
-function mcCard(p){const c2=p.q[0],c=C[c2],t=sess.t;let body='',reverse=Math.random()<.5;let opts,mode;
-  if(t==='f'&&reverse){mode='flags';opts=distract(c2,4,t,o=>o.n);body='<p class="prompt wide">'+esc(c.n)+'</p><p class="ask">Which flag is it?</p><div class="opts fopts">'+opts.map((x,i)=>'<button class="fopt" data-in data-x="'+x+'" aria-label="Option '+(i+1)+'">'+flag(x)+'</button>').join('')+'</div>'}
-  else if(t==='f'){mode='names';opts=distract(c2,4,t,o=>o.n);body='<div class="flag">'+flag(c2)+'</div><p class="ask">Which country is this?</p>'}
-  else if(t==='c'&&reverse){mode='cn';opts=distract(c2,4,t,o=>o.n);body='<div class="capbig" style="padding-top:20px"><p class="n wide">'+esc(c.cap)+'</p></div><p class="ask">This is the capital of…</p>'}
-  else if(t==='c'){mode='cap';opts=distract(c2,4,t,o=>o.cap);body=countryLine(c2)+'<p class="ask" style="text-align:center">What’s the capital?</p>'}
-  else{mode='names';opts=distract(c2,4,t,o=>o.n);body='<div class="mapbox" id="mb"></div><p class="ask">Which country is highlighted?</p>'}
-  if(mode!=='flags')body+='<div class="opts">'+opts.map((x,i)=>'<button class="opt" data-in data-x="'+x+'"><kbd>'+(i+1)+'</kbd><span>'+esc(mode==='cap'?C[x].cap:C[x].n)+'</span></button>').join('')+'</div>';
-  shell(body,t==='m');
-  if(t==='m')mapView($('#mb'),{bounds:sess.view,hl:[c2]});
+function mcCard(p){const t=T();const c2=p.q[0],c=C[c2],tr=sess.t;let body='',reverse=Math.random()<.5;let opts,mode;
+  if(tr==='f'&&reverse){mode='flags';opts=distract(c2,4,tr,nm);body='<p class="prompt wide">'+esc(nm(c2))+'</p><p class="ask">'+t.whichFlag+'</p><div class="opts fopts">'+opts.map((x,i)=>'<button class="fopt" data-in data-x="'+x+'" aria-label="'+(i+1)+'">'+flag(x)+'</button>').join('')+'</div>'}
+  else if(tr==='f'){mode='names';opts=distract(c2,4,tr,nm);body='<div class="flag">'+flag(c2)+'</div><p class="ask">'+t.whichC+'</p>'}
+  else if(tr==='c'&&reverse){mode='cn';opts=distract(c2,4,tr,nm);body='<div class="capbig" style="padding-top:20px"><p class="n wide">'+esc(cp(c2))+'</p></div><p class="ask">'+t.capOfQ+'</p>'}
+  else if(tr==='c'){mode='cap';opts=distract(c2,4,tr,cp);body=countryLine(c2)+'<p class="ask" style="text-align:center">'+t.whatCap+'</p>'}
+  else{mode='names';opts=distract(c2,4,tr,nm);body='<div class="mapbox" id="mb"></div><p class="ask">'+t.whichHl+'</p>'}
+  if(mode!=='flags')body+='<div class="opts">'+opts.map((x,i)=>'<button class="opt" data-in data-x="'+x+'"><kbd>'+(i+1)+'</kbd><span>'+esc(mode==='cap'?cp(x):nm(x))+'</span></button>').join('')+'</div>';
+  shell(body,tr==='m');
+  if(tr==='m')mapView($('#mb'),{bounds:sess.view,hl:[c2]});
   bindChoices(c2,ok=>{if(ok)sheet({...praise(),auto:()=>advance(p,true)});
-    else{miss();const right=mode==='cap'?c.cap:c.n;sheet({ok:false,title:'Not quite',detail:'It’s <b>'+esc(right)+'</b>. It comes back in a moment.',btns:[{label:'Continue',fn:()=>advance(p,false)}]})}})}
-function lookCard(p){const it=p.q[0],c2=it.c2;let opts=it.g.slice();if(opts.length<3){const extra=distract(c2,3,'f',o=>o.n).filter(x=>!opts.includes(x));opts=opts.concat(extra).slice(0,3)}opts=shuffle(opts);
-  const n=shell('<div class="flag">'+flag(c2)+'</div><p class="ask">Which one is it?</p><div class="opts">'+opts.map((x,i)=>'<button class="opt" data-in data-x="'+x+'"><kbd>'+(i+1)+'</kbd><span>'+esc(C[x].n)+'</span></button>').join('')+'</div><div class="cmp"></div>');
+    else{miss();const right=mode==='cap'?cp(c2):nm(c2);sheet({ok:false,title:t.notQuite,detail:t.itsX(esc(right))+t.back,btns:[{label:t.cont2,fn:()=>advance(p,false)}]})}})}
+function lookCard(p){const t=T();const it=p.q[0],c2=it.c2;let opts=it.g.slice();if(opts.length<3){const extra=distract(c2,3,'f',nm).filter(x=>!opts.includes(x));opts=opts.concat(extra).slice(0,3)}opts=shuffle(opts);
+  const n=shell('<div class="flag">'+flag(c2)+'</div><p class="ask">'+t.whichOne+'</p><div class="opts">'+opts.map((x,i)=>'<button class="opt" data-in data-x="'+x+'"><kbd>'+(i+1)+'</kbd><span>'+esc(nm(x))+'</span></button>').join('')+'</div><div class="cmp"></div>');
   bindChoices(c2,ok=>{if(ok){sess.right++;sheet({...praise(),auto:()=>next(p)})}
-    else{miss();sess.missed.push(c2);const cmp=n.querySelector('.cmp');cmp.innerHTML='<div class="opts fopts">'+it.g.map(x=>'<div class="fopt still" data-in>'+flag(x)+'<span>'+esc(C[x].n)+'</span></div>').join('')+'</div>';stagger(cmp);
-      sheet({ok:false,title:'Not quite',detail:'That was <b>'+esc(C[c2].n)+'</b>. Compare them above.',btns:[{label:'Continue',fn:()=>next(p)}]})}})}
-function learned(c2){const k=key(sess.t,c2);if(!S.it[k]||S.it[k][0]<1){S.it[k]=[1,today()+1];sess.learned.push(c2)}}
+    else{miss();sess.missed.push(c2);const cmp=n.querySelector('.cmp');cmp.innerHTML='<div class="opts fopts">'+it.g.map(x=>'<div class="fopt still" data-in>'+flag(x)+'<span>'+esc(nm(x))+'</span></div>').join('')+'</div>';stagger(cmp);
+      sheet({ok:false,title:t.notQuite,detail:t.wasX(esc(nm(c2))),btns:[{label:t.cont2,fn:()=>next(p)}]})}})}
+function learned(c2){const k=key(sess.t,c2);if(!S.it[k]||S.it[k][0]<1)S.it[k]=[1,today()+1]}
 function grade(c2,ok){const s=sess;
   if(s.kind==='batch'){if(ok)learned(c2)}
   else if(s.kind==='review'){if(!s.first.has(c2)){s.first.add(c2);const k=key(s.t,c2);const cur=S.it[k]||[1,0];
       if(ok){const b=Math.min(cur[0]+1,INT.length-1);S.it[k]=[b,today()+INT[b]];s.right++}else{S.it[k]=[1,today()+1];s.missed.push(c2)}}}
   else if(s.kind==='test'){if(ok)s.right++;else s.missed.push(c2)}
   markDay();save()}
-function recallCard(p){const c2=p.q[0],c=C[c2],t=sess.t;const noRequeue=sess.kind==='test';
+function recallCard(p){const t=T();const c2=p.q[0],c=C[c2],tr=sess.t;const noRequeue=sess.kind==='test';
   const go=ok=>noRequeue?next(p):advance(p,ok);
-  const mine=()=>{if(sess.kind==='review'){const k=key(t,c2);const b=Math.min((S.it[k]||[1])[0]+1,INT.length-1);S.it[k]=[b,today()+INT[b]];sess.right++;sess.missed=sess.missed.filter(x=>x!==c2);save()}
+  const mine=()=>{if(sess.kind==='review'){const k=key(tr,c2);const b=Math.min((S.it[k]||[1])[0]+1,INT.length-1);S.it[k]=[b,today()+INT[b]];sess.right++;sess.missed=sess.missed.filter(x=>x!==c2);save()}
     if(sess.kind==='batch'){learned(c2);save()}
     if(sess.kind==='test'){sess.missed.pop();sess.right++}go(true)};
   const good=note=>{grade(c2,true);sheet({...praise(note),auto:()=>go(true)})};
-  const bad=(title,detail,canClaim)=>{grade(c2,false);miss();sheet({ok:false,title,detail,btns:(canClaim?[{label:'I was right',alt:true,fn:mine}]:[]).concat([{label:'Continue',fn:()=>go(false)}])})};
-  sess.enter=null;sess.key=null;const again=noRequeue?'':' It comes back in a moment.';
-  if(t==='m'){const n=shell('<p class="prompt wide">Tap '+esc(c.n)+'</p><div class="mapbox" id="mb"></div><div class="btns"><button class="btn alt wideb" id="idk">I don’t know</button></div>',true);let done=false;
+  const bad=(title,detail,canClaim)=>{grade(c2,false);miss();sheet({ok:false,title,detail,btns:(canClaim?[{label:t.mine,alt:true,fn:mine}]:[]).concat([{label:t.cont2,fn:()=>go(false)}])})};
+  sess.enter=null;sess.key=null;const again=noRequeue?'':t.back;
+  if(tr==='m'){const n=shell('<p class="prompt wide">'+esc(t.tap(nm(c2)))+'</p><div class="mapbox" id="mb"></div><div class="btns"><button class="btn alt wideb" id="idk">'+t.idk+'</button></div>',true);let done=false;
     const mv=mapView($('#mb'),{bounds:viewFor(c2),ctx:sess.kind==='batch'?sess.scope:[],tap:(k,mark,ev,rip)=>{if(done)return;done=true;
       if(k===c2){mark(c2,'ok');rip(ev,'ok');good()}else{mark(k,'bad');rip(ev,'bad');setTimeout(()=>{mark(c2,'hl');n.querySelectorAll('[data-k="'+c2+'"]').forEach(x=>x.classList.add('pulse'));mv.zoomTo(c2)},260);
-        const nm=k.startsWith('x:')?k.slice(2):C[k]?C[k].n:k;bad('That’s '+esc(nm),esc(c.n)+' is the one in yellow.'+again,false)}}});
-    $('#idk').onclick=()=>{if(done)return;done=true;mv.mark(c2,'hl');n.querySelectorAll('[data-k="'+c2+'"]').forEach(x=>x.classList.add('pulse'));mv.zoomTo(c2);bad('Here it is',esc(c.n)+' is the one in yellow.'+again,false)};return}
-  const top=t==='f'?'<div class="flag">'+flag(c2)+'</div><p class="ask">Type the country.</p>':'<div data-in>'+countryLine(c2)+'</div><p class="ask" style="text-align:center">Type the capital.</p>';
-  shell(top+'<form class="type" id="tf" autocomplete="off" data-in><input id="ti" type="text" inputmode="text" enterkeyhint="go" autocapitalize="words" autocorrect="off" spellcheck="false" aria-label="Your answer" placeholder="'+(t==='f'?'Country':'Capital')+'"><button class="btn" type="submit">Check</button></form><div class="btns" data-in><button class="btn alt wideb" id="idk">I don’t know</button></div>');
-  const inp=$('#ti');setTimeout(()=>inp.focus({preventScroll:true}),40);let done=false;const right=t==='c'?c.cap:c.n;
-  $('#tf').onsubmit=e=>{e.preventDefault();if(done)return;const v=inp.value.trim();if(!v){shake(inp);return}done=true;inp.readOnly=true;inp.blur();const r=check(t,c2,v);inp.classList.add(r.ok?'ok':'bad');
-    if(r.ok){pop(inp);good(r.exact?'':esc(r.note||'Counted. The spelling is '+right+'.'))}
-    else{shake(inp);bad('Not quite',(r.other?'That’s '+(t==='c'?'the capital of '+esc(r.other.n):esc(r.other.n))+'. ':'')+'The answer is <b>'+esc(right)+'</b>.'+again,true)}};
-  $('#idk').onclick=()=>{if(done)return;done=true;inp.readOnly=true;inp.blur();bad('The answer is '+esc(right),again.trim()||'Keep going.',false)}}
-function finish(){const s=sess;s.finished=true;s.key=null;s.enter=null;hideSheet();$('#pbar').style.width='100%';$('#phase').textContent='Done';markDay();
-  const recap=ids=>'<div class="recap">'+ids.map(c2=>'<div class="rc" data-in>'+fimg(c2)+'<span><b>'+esc(C[c2].n)+'</b>'+(s.t==='c'&&C[c2].cap?'<br><span class="s">'+esc(C[c2].cap)+'</span>':'')+'</span></div>').join('')+'</div>';
+        const other=k.startsWith('x:')?k.slice(2):C[k]?nm(k):k;bad(esc(t.tapped(other)),esc(t.yellow(nm(c2)))+again,false)}}});
+    $('#idk').onclick=()=>{if(done)return;done=true;mv.mark(c2,'hl');n.querySelectorAll('[data-k="'+c2+'"]').forEach(x=>x.classList.add('pulse'));mv.zoomTo(c2);bad(t.hereIt,esc(t.yellow(nm(c2)))+again,false)};return}
+  const top=tr==='f'?'<div class="flag">'+flag(c2)+'</div><p class="ask">'+t.typeC+'</p>':'<div data-in>'+countryLine(c2)+'</div><p class="ask" style="text-align:center">'+t.typeCap+'</p>';
+  shell(top+'<form class="type" id="tf" autocomplete="off" data-in><input id="ti" type="text" inputmode="text" enterkeyhint="go" autocapitalize="words" autocorrect="off" spellcheck="false" aria-label="'+(tr==='f'?t.phC:t.phCap)+'" placeholder="'+(tr==='f'?t.phC:t.phCap)+'"><button class="btn" type="submit">'+t.check+'</button></form><div class="btns" data-in><button class="btn alt wideb" id="idk">'+t.idk+'</button></div>');
+  const inp=$('#ti');setTimeout(()=>inp.focus({preventScroll:true}),40);let done=false;const right=tr==='c'?cp(c2):nm(c2);
+  $('#tf').onsubmit=e=>{e.preventDefault();if(done)return;const v=inp.value.trim();if(!v){shake(inp);return}done=true;inp.readOnly=true;inp.blur();const r=check(tr,c2,v);inp.classList.add(r.ok?'ok':'bad');
+    if(r.ok){pop(inp);good(r.exact?'':esc(r.note||t.counted(right)))}
+    else{shake(inp);bad(t.notQuite,(r.other?esc(tr==='c'?t.capOf(nm(r.other.c2)):t.isX(nm(r.other.c2))):'')+t.answer(esc(right))+again,true)}};
+  $('#idk').onclick=()=>{if(done)return;done=true;inp.readOnly=true;inp.blur();bad(esc(t.answerT(right)),again.trim()||t.keepGo,false)}}
+function finish(){const t=T();const s=sess;s.finished=true;s.key=null;s.enter=null;hideSheet();$('#pbar').style.width='100%';$('#phase').textContent=t.ph.done;markDay();
+  const recap=ids=>'<div class="recap">'+ids.map(c2=>'<div class="rc" data-in>'+fimg(c2)+'<span><b>'+esc(nm(c2))+'</b>'+(s.t==='c'&&C[c2].cap?'<br><span class="s">'+esc(cp(c2))+'</span>':'')+'</span></div>').join('')+'</div>';
   let party=false;
   if(s.kind==='batch'){const its=items(s.t,s.b.ids);its.forEach(c2=>learned(c2));S.bd[s.t+':'+s.b.id]=1;delete S.cur[s.t];save(true);party=true;
     fresh={t:s.t,ids:its};const nb=nextBatch(s.t);
-    shell('<div class="res"><p class="score wide words">Batch learned</p><p>'+its.length+' '+UNIT[s.t]+' from '+esc(s.b.label)+' now count as learned. They’ll come back for review tomorrow.</p></div>'+recap(its)+'<div class="btns" data-in>'+(nb?'<button class="btn" id="nb">Next: '+esc(nb.label)+'</button>':'')+'<button class="btn alt" id="home">See progress</button></div>');
+    shell('<div class="res"><p class="score wide words">'+t.batchDone+'</p><p>'+esc(t.batchBody(its.length,t.unit[s.t],bl(s.b)))+'</p></div>'+recap(its)+'<div class="btns" data-in>'+(nb?'<button class="btn" id="nb">'+esc(t.nextB(bl(nb)))+'</button>':'')+'<button class="btn alt" id="home">'+t.seeProg+'</button></div>');
     $('#nb')&&($('#nb').onclick=()=>{sess=null;startBatch(nb)})}
   else{const missed=[...new Set(s.missed||[])];party=s.right/s.total>=.7;
     if(s.kind==='test'){const k=s.testKey;const prev=S.best[k];if(!Array.isArray(prev)||s.right/s.total>=prev[0]/prev[1])S.best[k]=[s.right,s.total]}
     if(s.kind==='review')fresh={t:s.t,ids:[...s.first].filter(c2=>!missed.includes(c2))};
     save(true);
-    shell('<div class="res"><p class="score wide num"><span id="cu">0</span><small>/'+s.total+'</small></p><p>'+(s.kind==='review'?'Right on the first try. Misses come back tomorrow.':s.kind==='test'?'Correct. Tests don’t change your progress.':'Correct.')+'</p></div>'+
-      (missed.length?'<h2 style="margin-top:6px" data-in>To work on</h2>'+recap(missed):'')+'<div class="btns" data-in><button class="btn" id="home">'+(s.kind==='review'?'See progress':'Back')+'</button></div>');countUp($('#cu'),s.right)}
+    shell('<div class="res"><p class="score wide num"><span id="cu">0</span><small>/'+s.total+'</small></p><p>'+(s.kind==='review'?t.revBody:s.kind==='test'?t.testBody2:t.correct)+'</p></div>'+
+      (missed.length?'<h2 style="margin-top:6px" data-in>'+t.toWork+'</h2>'+recap(missed):'')+'<div class="btns" data-in><button class="btn" id="home">'+(s.kind==='review'?t.seeProg:t.backBtn)+'</button></div>');countUp($('#cu'),s.right)}
   tone('done');if(party)setTimeout(confetti,180);
   const sc=$('#stage .inner:not(.ghost) .score');sc&&anim(sc,[{transform:'scale(.6)',opacity:0},{transform:'none',opacity:1}],{duration:700,easing:SPRING});
   $('#home').onclick=close;$('#home').focus({preventScroll:true})}
@@ -648,10 +715,10 @@ window.addEventListener('hashchange',()=>{if(!sess)route()});
   D.countries.forEach(c=>C[c.c2]=c);const num={};D.countries.forEach(c=>{if(c.num)num[c.num]=c.c2});
   FEAT=window.L.feature(w,w.objects.countries).features.filter(x=>x.id!=='010');
   FEAT.forEach(x=>{x.c2=num[x.id]||(x.properties.name==='Kosovo'?'XK':null);if(x.c2)FBY[x.c2]=x});
-  S=load();track=S.track||'f';route();initSync();
+  S=load();track=S.track||'f';setLang(S.lang||((navigator.language||'').toLowerCase().startsWith('es')?'es':'en'));route();initSync();
   if(OFFLINE&&'serviceWorker' in navigator&&location.protocol==='https:'){let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});
-    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('Updated to the newest version.');had=true})}}
- catch(e){console.error(e);$('#app').innerHTML='<div class="loading">The map data didn’t load. Reload the page to try again.</div>'}})();
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast(T().updated);had=true})}}
+ catch(e){console.error(e);$('#app').innerHTML='<div class="loading">'+T().loadErr+'</div>'}})();
 
 }
 </script>
